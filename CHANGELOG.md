@@ -8,6 +8,15 @@ Every PR bumps the version and adds an entry — minor for features, patch for f
 > when versioning discipline was introduced in 0.18.0 (#23): each feature PR
 > counted as a minor bump, each fix as a patch, dated by its actual merge.
 
+## [0.21.0] — 2026-08-02
+- **New Note from Clipboard** — **File → New Note from Clipboard**, or the menu
+  bar icon's right-click menu, turns whatever is on your clipboard into a fresh
+  notebook tab. The clipboard is read in the main process, so it works even
+  when the window is tucked away (#28)
+- Fixed: a notebook tab created from the menu bar icon's right-click menu while
+  Buffer was still cold-starting could be silently dropped when the session
+  restored (#28)
+
 ## [0.20.1] — 2026-07-23
 - Fixed: more breathing room between the traffic lights and the tab bar — the
   title bar drag strip grew from 30px to 38px, matching native macOS chrome
