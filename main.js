@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, shell, nativeTheme, protocol, screen } = require('electron');
+const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, shell, nativeTheme, protocol, screen, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -415,6 +415,14 @@ function toggleWindow() {
   }
 }
 
+// New Note from Clipboard — File menu and the menu bar icon's right-click menu.
+// The clipboard is only readable from the main process, so the text is read
+// here and handed to the renderer, which turns it into a fresh notebook tab.
+function newNoteFromClipboard() {
+  const text = clipboard.readText();
+  withWindow((w) => { w.show(); w.webContents.send('menu:newTabWithText', text); });
+}
+
 function createTray() {
   tray = new Tray(path.join(__dirname, 'assets', 'trayTemplate.png'));
   tray.setToolTip('Buffer');
@@ -424,6 +432,7 @@ function createTray() {
       label: 'New Notebook Tab',
       click: () => withWindow((w) => { w.show(); w.webContents.send('menu:newTab'); }),
     },
+    { label: 'New Note from Clipboard', click: newNoteFromClipboard },
     { type: 'separator' },
     { label: 'Quit Buffer', role: 'quit' },
   ]);
@@ -690,6 +699,7 @@ function buildMenu() {
       label: 'File',
       submenu: [
         { label: 'New Tab', accelerator: 'CmdOrCtrl+T', click: () => withWindow((w) => w.webContents.send('menu:newTab')) },
+        { label: 'New Note from Clipboard', click: newNoteFromClipboard },
         { label: 'Open…', accelerator: 'CmdOrCtrl+O', click: () => promptOpen() },
         ...(hasObsidianVault
           ? [{ label: 'Open from Obsidian…', click: () => promptOpenObsidian() }]

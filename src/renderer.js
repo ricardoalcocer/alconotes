@@ -490,18 +490,19 @@ function nextNotebookName() {
   return `Notebook ${n}`;
 }
 
-function newScratchTab() {
+function newScratchTab(content = '') {
   syncActive();
+  const text = String(content ?? '');
   const tab = {
     kind: 'scratch',
     id: genId(),
     name: nextNotebookName(),
-    state: freshState(''),
-    savedText: '',
+    state: freshState(text),
+    savedText: text,
     dirty: false,
   };
   tabs.push(tab);
-  window.api.notebookSave(tab.id, '');
+  window.api.notebookSave(tab.id, text);
   active = tabs.length - 1;
   activateTab();
 }
@@ -1336,10 +1337,12 @@ function toggleLineWrap() {
 // ---------------------------------------------------------------------------
 // Wire up menu events from main
 // ---------------------------------------------------------------------------
-// Files can arrive (macOS "Open With") before init() has restored the
-// session — init() replaces the tab list wholesale, so hold them until then.
+// Files can arrive (macOS "Open With") and tabs can be requested (menu bar
+// icon) before init() has restored the session — init() replaces the tab list
+// wholesale, so hold them until then.
 let booted = false;
 const filesBeforeBoot = [];
+const newTabsBeforeBoot = [];
 
 if (window.api) {
   window.api.on('tab:openFiles', (files) => {
@@ -1347,7 +1350,14 @@ if (window.api) {
     else filesBeforeBoot.push(...files);
   });
   window.api.on('window:saveAllAndClose', () => saveAllAndClose());
-  window.api.on('menu:newTab', () => newScratchTab());
+  window.api.on('menu:newTab', () => {
+    if (booted) newScratchTab();
+    else newTabsBeforeBoot.push(() => newScratchTab());
+  });
+  window.api.on('menu:newTabWithText', (text) => {
+    if (booted) newScratchTab(text);
+    else newTabsBeforeBoot.push(() => newScratchTab(text));
+  });
   window.api.on('menu:closeTab', () => closeTab(active));
   window.api.on('menu:save', () => { if (tabs[active]) saveTab(tabs[active]); });
   window.api.on('menu:saveAs', () => { if (tabs[active]) saveTabAs(tabs[active]); });
@@ -1384,6 +1394,7 @@ async function init() {
   refreshActiveBaseDir();
   booted = true;
   if (filesBeforeBoot.length) addFileTabs(filesBeforeBoot.splice(0));
+  if (newTabsBeforeBoot.length) newTabsBeforeBoot.splice(0).forEach((fn) => fn());
   view.focus();
 }
 

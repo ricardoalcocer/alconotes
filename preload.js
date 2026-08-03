@@ -7,6 +7,7 @@ const incoming = [
   'tab:openFiles',
   'window:saveAllAndClose',
   'menu:newTab',
+  'menu:newTabWithText',
   'menu:closeTab',
   'menu:save',
   'menu:saveAs',
