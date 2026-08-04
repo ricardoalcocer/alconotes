@@ -20,6 +20,7 @@ const incoming = [
   'menu:toggleLineWrap',
   'menu:exportPdf',
   'menu:toggleOutline',
+  'quick:append',
 ];
 
 contextBridge.exposeInMainWorld('api', {
@@ -34,6 +35,8 @@ contextBridge.exposeInMainWorld('api', {
   exportPdf: (payload) => ipcRenderer.invoke('export:pdf', payload),
   confirm: (opts) => ipcRenderer.invoke('dialog:confirm', opts),
   setDocState: (state) => ipcRenderer.send('doc:state', state),
+  // The quick-capture panel is waiting on this: { token, ok, name, id? }
+  quickAck: (res) => ipcRenderer.send('quick:ack', res),
   requestClose: () => ipcRenderer.send('window:close'),
   on: (channel, handler) => {
     if (!incoming.includes(channel)) return;
