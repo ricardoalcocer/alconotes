@@ -61,6 +61,7 @@ left off.
 | 🖼 **Drag & drop images** | Drop or paste an image into the editor — it's copied into a sidecar assets folder next to your note and inserted as plain Markdown. |
 | 📂 **Opens from Finder** | Registered as a Markdown editor — right-click a `.md` file → **Open With → Buffer**, or make it the default (Get Info → Change All…). |
 | 🚥 **Lives in your menu bar** | Closing the window doesn't kill your flow — Buffer keeps running with a menu bar icon. Click toggles the notebook: summon it from anywhere, click again to tuck it away. |
+| ⚡️ **Quick capture** | Right-click the menu bar icon → **Add to** lists every open tab (and **New Note…**). A small panel drops under the icon — type, `⌘⏎`, and it's at the end of that note. Floats over full-screen apps, works with the window closed, and keeps your draft if you close it. |
 | 📋 **New note from clipboard** | **File → New Note from Clipboard** (or the menu bar icon's right-click menu) drops whatever is on your clipboard into a fresh notebook tab — a URL, a quote, a snippet, straight in. |
 | 📌 **Always on Top** | Pin the notebook over every other window — **Window → Always on Top** (`⌘⌥T`), remembered across launches. |
 | 🛟 **Automatic backups** | Notebooks are snapshotted hourly (and at every launch), and closing a notebook tab moves it to a trash folder instead of deleting it. **File → Open Backups Folder** takes you there. |
@@ -137,6 +138,7 @@ close), so they survive quits without a save.
 | `main.js` | Electron main — windows, native menu, file I/O & notebook persistence |
 | `preload.js` | `contextBridge` API exposed to the renderer |
 | `src/renderer.js` | CodeMirror editor, live preview, status bar, formatting, autosave |
+| `quick.html` · `quick.js` · `quick-preload.js` | The menu bar's quick-capture panel — its own tiny window, with its own five-call API |
 | `build.js` | esbuild config that bundles the renderer into `dist/` |
 | `index.html` · `styles.css` | App shell + theming |
 
@@ -159,6 +161,7 @@ close), so they survive quits without a save.
 - [x] **Highlights** — `==text==` Bear-style highlight markup
 - [x] **Outline sidebar** — heading structure at a glance, click to jump
 - [x] **New note from clipboard** — the clipboard becomes a fresh tab in one click
+- [x] **Quick capture** — "Add to" any open tab from the menu bar, without leaving what you're in
 - [ ] Optional custom notebook location (iCloud/Dropbox sync)
 - [ ] Export to HTML
 

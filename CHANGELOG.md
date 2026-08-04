@@ -8,6 +8,20 @@ Every PR bumps the version and adds an entry — minor for features, patch for f
 > when versioning discipline was introduced in 0.18.0 (#23): each feature PR
 > counted as a minor bump, each fix as a patch, dated by its actual merge.
 
+## [0.22.0] — 2026-08-04
+- **Quick capture from the menu bar** — right-click the menu bar icon and
+  **Add to** lists every tab you have open, plus **New Note…**. Pick one and a
+  small panel drops under the icon: type, `⌘⏎`, and it's appended to the end of
+  that note. The panel floats over full-screen apps and follows you across
+  Spaces, so a thought gets written down without leaving what you were in (#29)
+- Works with the window closed, hidden, or open: when Buffer's window is alive
+  the append goes through the editor (so it can't be clobbered by the next
+  autosave), and when it isn't, the file is written directly — a **New Note…**
+  captured with the window shut is waiting as a tab next time you open it
+- Whatever you typed and didn't save is kept as a draft and comes back when you
+  reopen the panel for that tab — closing it, on purpose or by clicking away,
+  never costs you the text
+
 ## [0.21.0] — 2026-08-02
 - **New Note from Clipboard** — **File → New Note from Clipboard**, or the menu
   bar icon's right-click menu, turns whatever is on your clipboard into a fresh

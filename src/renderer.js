@@ -963,6 +963,70 @@ function flushNotebooks() {
 }
 window.addEventListener('beforeunload', flushNotebooks);
 
+// ---------------------------------------------------------------------------
+// Quick capture — the menu bar icon's "Add to"
+// ---------------------------------------------------------------------------
+// The main process owns the little panel; the appending has to happen here.
+// The target tab may be sitting in the editor with keystrokes that haven't
+// autosaved yet, so a write from the main process would be overwritten by the
+// very next save this renderer makes — and the capture would disappear a
+// half-second after appearing to work.
+
+// A capture is a paragraph at the end of the note, with a blank line before it
+// so it doesn't glue itself onto whatever sentence was already there.
+function appendedText(existing, body) {
+  const sep = existing ? (existing.endsWith('\n\n') ? '' : existing.endsWith('\n') ? '\n' : '\n\n') : '';
+  return sep + body + '\n';
+}
+
+async function quickAppend(target, text) {
+  const body = String(text || '').replace(/\s+$/, '');
+  if (!body.trim()) return { ok: false, error: 'Nothing to save.' };
+
+  if (target.kind === 'new') {
+    newScratchTab(appendedText('', body));
+    const tab = tabs[active];
+    return { ok: true, name: tab.name, id: tab.id };
+  }
+
+  // The menu was built from the session, so the tab it named may have been
+  // closed in between. Better to say so than to recreate it behind your back.
+  const tab = tabs.find((t) => (target.kind === 'file'
+    ? t.kind === 'file' && t.path === target.path
+    : t.kind === 'scratch' && t.id === target.id));
+  if (!tab) return { ok: false, error: 'That tab isn’t open any more.' };
+
+  syncActive();
+  const insert = appendedText(tab.state.doc.toString(), body);
+  if (tab === tabs[active]) {
+    // Through the view, so the editor you're looking at shows it. The cursor
+    // maps around an insert at the end, so it stays where you left it.
+    view.dispatch({ changes: { from: tab.state.doc.length, insert } });
+    syncActive();
+  } else {
+    tab.state = tab.state.update({ changes: { from: tab.state.doc.length, insert } }).state;
+  }
+
+  const content = textOf(tab);
+  if (tab.kind === 'scratch') {
+    // Written now rather than on the usual 400 ms debounce: the panel is about
+    // to say "Saved", and it should be true by the time it says it.
+    window.api.notebookSave(tab.id, content);
+  } else {
+    // A file tab is normally only written on ⌘S — but a capture that lives
+    // only in a hidden window's buffer isn't captured. So this saves the file,
+    // which also commits any edits you already had in flight for it.
+    const res = await window.api.save({ path: tab.path, content, defaultName: tab.name });
+    if (!res || res.canceled) return { ok: false, error: 'Could not write the file.' };
+    tab.savedText = content;
+    tab.dirty = false;
+  }
+  renderTabs();
+  updateStatus();
+  notifyState();
+  return { ok: true, name: tab.name, id: tab.kind === 'scratch' ? tab.id : undefined };
+}
+
 function notifyState() {
   const tab = tabs[active];
   if (!tab) return;
@@ -1371,6 +1435,16 @@ if (window.api) {
   window.api.on('menu:toggleLineWrap', () => toggleLineWrap());
   window.api.on('menu:exportPdf', () => exportPdf());
   window.api.on('menu:toggleOutline', () => toggleOutline());
+  window.api.on('quick:append', async ({ token, target, text }) => {
+    let res;
+    try {
+      res = await quickAppend(target, text);
+    } catch (err) {
+      console.error('quick capture failed:', err);
+      res = { ok: false, error: 'Could not save — try again.' };
+    }
+    window.api.quickAck({ token, ...res });
+  });
 }
 
 // ---------------------------------------------------------------------------

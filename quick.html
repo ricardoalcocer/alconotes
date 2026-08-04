@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <!-- Tighter than the main window's: this page loads nothing remote, has no
+         preview to render and no images to resolve. Its own script and the
+         app's stylesheet, and that's all. -->
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'" />
+    <title>Add to note</title>
+    <!-- The app's stylesheet, for one reason: the palette. Light and dark are
+         declared in there as custom properties keyed off prefers-color-scheme,
+         which nativeTheme drives — so borrowing the file means this panel
+         follows View → Appearance without a second palette to keep in step.
+         Only the tokens are used; the layout below is this page's own. -->
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      /* The window is transparent and the panel draws its own edge, so it can
+         be rounded on macOS without a square black corner behind it. */
+      html, body { background: transparent; overflow: hidden; }
+
+      .qc {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+
+      /* Drag the panel by its title row — it has no title bar to grab. The
+         textarea and the buttons opt back out, or you couldn't select text. */
+      .qc-head {
+        -webkit-app-region: drag;
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        padding: 10px 13px 8px;
+        border-bottom: 1px solid var(--border);
+        background: var(--status-bg);
+      }
+      .qc-to {
+        color: var(--muted);
+        font-size: 11px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      .qc-name {
+        color: var(--fg);
+        font-weight: 600;
+        font-size: 12.5px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .qc-body { flex: 1; min-height: 0; display: flex; padding: 10px 12px; }
+      #qc-text {
+        -webkit-app-region: no-drag;
+        flex: 1;
+        resize: none;
+        border: none;
+        outline: none;
+        background: transparent;
+        color: var(--fg);
+        font: 13px/1.55 var(--font-ui);
+      }
+      #qc-text::placeholder { color: var(--muted); }
+      #qc-text:disabled { opacity: 0.6; }
+
+      .qc-foot {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px 10px;
+        border-top: 1px solid var(--border);
+        background: var(--status-bg);
+      }
+      /* What the panel has to say for itself: the shortcuts, then "Saved" or
+         why it couldn't. They take the same slot because they're answers to
+         the same question at different times. */
+      .qc-hint { flex: 1; color: var(--muted); font-size: 11px; }
+      .qc-hint.said { color: var(--fg); }
+      .qc-hint.bad { color: #ff453a; }
+
+      .qc-btn {
+        -webkit-app-region: no-drag;
+        padding: 4px 12px;
+        border-radius: 7px;
+        cursor: pointer;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--fg);
+        font-size: 12px;
+        font-family: inherit;
+      }
+      .qc-btn:hover { border-color: var(--muted); }
+      .qc-btn.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #ffffff;
+      }
+      .qc-btn.primary:hover { filter: brightness(1.08); }
+      .qc-btn:disabled { opacity: 0.5; cursor: default; }
+    </style>
+  </head>
+  <body>
+    <div class="qc">
+      <div class="qc-head">
+        <span class="qc-to">Add to</span>
+        <span class="qc-name" id="qc-name">…</span>
+      </div>
+      <div class="qc-body">
+        <textarea id="qc-text" placeholder="Type it and it's at the end of the note." spellcheck="true"></textarea>
+      </div>
+      <div class="qc-foot">
+        <span class="qc-hint" id="qc-hint">⌘⏎ to save · esc to close</span>
+        <button class="qc-btn" id="qc-cancel">Cancel</button>
+        <button class="qc-btn primary" id="qc-save">Save</button>
+      </div>
+    </div>
+    <script src="quick.js"></script>
+  </body>
+</html>

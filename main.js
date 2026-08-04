@@ -423,11 +423,13 @@ function newNoteFromClipboard() {
   withWindow((w) => { w.show(); w.webContents.send('menu:newTabWithText', text); });
 }
 
-function createTray() {
-  tray = new Tray(path.join(__dirname, 'assets', 'trayTemplate.png'));
-  tray.setToolTip('Buffer');
-  const menu = Menu.buildFromTemplate([
+// Built on every open rather than once at startup: the tabs under "Add to"
+// are the tabs you have open now, and a menu still listing the ones from
+// launch would be worse than no menu at all.
+function buildTrayMenu() {
+  return Menu.buildFromTemplate([
     { label: 'Open Buffer', click: () => showWindow() },
+    { label: 'Add to', submenu: addToItems() },
     {
       label: 'New Notebook Tab',
       click: () => withWindow((w) => { w.show(); w.webContents.send('menu:newTab'); }),
@@ -436,9 +438,266 @@ function createTray() {
     { type: 'separator' },
     { label: 'Quit Buffer', role: 'quit' },
   ]);
-  tray.on('click', () => toggleWindow());
-  tray.on('right-click', () => tray.popUpContextMenu(menu));
 }
+
+function createTray() {
+  tray = new Tray(path.join(__dirname, 'assets', 'trayTemplate.png'));
+  tray.setToolTip('Buffer');
+  tray.on('click', () => toggleWindow());
+  tray.on('right-click', () => tray.popUpContextMenu(buildTrayMenu()));
+}
+
+// ---- Quick capture: the tray's "Add to" ------------------------------------
+//
+// A thought arrives while you are in something else. The window may be hidden,
+// on another Space or behind a full-screen app — and the cost of getting back
+// to the notebook is exactly why the thought never gets written down. So: the
+// menu bar, a tab, a box, and it's at the end of the note.
+//
+// Its own small window rather than the main one, because summoning the whole
+// notebook to write one line is the thing this exists to avoid. It floats over
+// full-screen apps, follows you across Spaces and closes when you look away.
+const QUICK_W = 460;
+const QUICK_H = 236;
+let quickWin = null;
+// { kind: 'scratch'|'file'|'new', id?, path?, name } — 'new' is a tab that
+// doesn't exist yet, and is only created if you actually save something into
+// it. Opening it and changing your mind leaves nothing behind.
+let quickTarget = null;
+
+// tab key → what you typed and didn't save. Every way out of the panel is a
+// close, so without this, Escape and a stray click elsewhere would both cost
+// you the text. Memory only: a draft is something you are in the middle of,
+// not something to find on disk next week.
+const quickDrafts = new Map();
+
+function quickKey(t) {
+  if (!t || t.kind === 'new') return 'new:';
+  return t.kind === 'file' ? `f:${t.path}` : `nb:${t.id}`;
+}
+
+// The tabs you have open, read from the session the renderer keeps written —
+// which means this works identically whether the window is up, hidden, or
+// closed altogether. The closed case is the whole point of the feature.
+function openTabTargets() {
+  const out = [];
+  for (const t of readSession().tabs) {
+    if (t.kind === 'scratch' && NOTEBOOK_ID_RE.test(String(t.id))) {
+      out.push({ kind: 'scratch', id: String(t.id), name: String(t.name || 'Notebook') });
+    } else if (t.kind === 'file' && typeof t.path === 'string' && t.path) {
+      out.push({ kind: 'file', path: t.path, name: path.basename(t.path) });
+    }
+  }
+  return out;
+}
+
+const TRAY_TAB_MAX = 20;
+
+function addToItems() {
+  const targets = openTabTargets();
+  const items = targets.slice(0, TRAY_TAB_MAX).map((t) => ({
+    label: t.name.length > 44 ? `${t.name.slice(0, 43)}…` : t.name,
+    click: () => openQuickPanel(t),
+  }));
+  // A menu is not the tab bar, so there is a limit — but a limit that trimmed
+  // silently would be this list lying about how many tabs you have.
+  const rest = targets.length - items.length;
+  if (rest > 0) {
+    items.push({ type: 'separator' });
+    items.push({ label: `${rest} more — open Buffer to reach them`, enabled: false });
+  }
+  if (items.length) items.push({ type: 'separator' });
+  items.push({ label: 'New Note…', click: () => openQuickPanel({ kind: 'new', name: 'a new note' }) });
+  return items;
+}
+
+function quickPayload() {
+  const t = quickTarget || { kind: 'new', name: 'a new note' };
+  const key = quickKey(t);
+  // The key travels with the payload so the panel can hand back what it was
+  // holding, labelled, if it gets re-pointed at a different tab.
+  // `sticky` turns off close-on-blur. Only smoke tests ask for it: they drive
+  // the panel from outside, where focus is never reliably ours, and a panel
+  // that vanishes on a stray blur can't be tested at all.
+  return {
+    key,
+    name: t.name,
+    draft: quickDrafts.get(key) || '',
+    sticky: !!process.env.ALCONOTES_TEST_HOOKS,
+  };
+}
+
+function stashQuickDraft(key, text) {
+  if (!key) return;
+  const body = String(text || '');
+  if (body.trim()) quickDrafts.set(key, body);
+  else quickDrafts.delete(key);
+}
+
+// Under the tray icon, clamped into the display it sits on. Falls back to the
+// top-right of whichever screen the cursor is on if the tray can't say where
+// it is — which it can't when the menu bar is full and macOS has hidden it.
+function quickBounds() {
+  const b = tray ? tray.getBounds() : null;
+  const anchored = !!(b && b.width);
+  const disp = screen.getDisplayNearestPoint(
+    anchored ? { x: b.x, y: b.y } : screen.getCursorScreenPoint());
+  const wa = disp.workArea;
+  let x = anchored ? Math.round(b.x + b.width / 2 - QUICK_W / 2) : wa.x + wa.width - QUICK_W - 20;
+  let y = anchored ? Math.round(b.y + b.height + 6) : wa.y + 20;
+  x = Math.max(wa.x + 8, Math.min(x, wa.x + wa.width - QUICK_W - 8));
+  y = Math.max(wa.y + 8, Math.min(y, wa.y + wa.height - QUICK_H - 8));
+  return { x, y };
+}
+
+function openQuickPanel(target) {
+  // Re-pointing an already-open panel at another tab. It stashes what it was
+  // holding on the way (quick:stash, sent from paint) — without that, picking
+  // a second tab from the tray would quietly drop the half-written sentence
+  // you had for the first.
+  if (quickWin && !quickWin.isDestroyed()) {
+    quickTarget = target;
+    quickWin.webContents.send('quick:target', quickPayload());
+    quickWin.show();
+    quickWin.focus();
+    return quickWin;
+  }
+  quickTarget = target;
+  const { x, y } = quickBounds();
+  quickWin = new BrowserWindow({
+    x, y, width: QUICK_W, height: QUICK_H,
+    frame: false, transparent: true, resizable: false, movable: true,
+    show: false, skipTaskbar: true, alwaysOnTop: true, fullscreenable: false,
+    minimizable: false, maximizable: false, backgroundColor: '#00000000',
+    webPreferences: {
+      preload: path.join(__dirname, 'quick-preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  // Capturing from the menu bar means you are somewhere else at the time —
+  // often something full screen. A panel that made you leave it first would be
+  // no better than opening the window.
+  quickWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  quickWin.loadFile(path.join(__dirname, 'quick.html'));
+  quickWin.on('closed', () => { quickWin = null; quickTarget = null; });
+  return quickWin;
+}
+
+function closeQuickPanel() {
+  if (quickWin && !quickWin.isDestroyed()) quickWin.close();
+}
+
+// A capture is a paragraph at the end of the note, with a blank line before it
+// so it doesn't glue itself onto whatever sentence was already there.
+function appendText(existing, body) {
+  const sep = existing ? (existing.endsWith('\n\n') ? '' : existing.endsWith('\n') ? '\n' : '\n\n') : '';
+  return existing + sep + body.replace(/\s+$/, '') + '\n';
+}
+
+function nextNotebookName(session) {
+  const names = new Set(session.tabs.filter((t) => t.kind === 'scratch').map((t) => t.name));
+  if (!names.has('Notebook')) return 'Notebook';
+  let n = 2;
+  while (names.has(`Notebook ${n}`)) n++;
+  return `Notebook ${n}`;
+}
+
+// Writing straight to disk — only ever used when there is no window that could
+// be holding unsaved keystrokes for the same tab. See quick:save.
+function appendToTargetFile(target, body) {
+  try {
+    if (target.kind === 'file') {
+      const existing = readTextSafe(target.path);
+      if (existing === null) return { ok: false, error: 'That file is gone.' };
+      fs.writeFileSync(target.path, appendText(existing, body), 'utf-8');
+      return { ok: true, name: target.name };
+    }
+    if (target.kind === 'scratch') {
+      const existing = readTextSafe(notebookPath(target.id));
+      if (existing === null) return { ok: false, error: 'That tab is gone.' };
+      writeNotebook(target.id, appendText(existing, body));
+      return { ok: true, name: target.name };
+    }
+    // A new note, with the window closed. The tab has to go into the session
+    // too, or the note exists on disk with nothing that ever opens it.
+    const session = readSession();
+    const id = `nb-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const name = nextNotebookName(session);
+    writeNotebook(id, appendText('', body));
+    session.tabs.push({ kind: 'scratch', id, name });
+    writeSession(session);
+    return { ok: true, name, id };
+  } catch (err) {
+    console.error('quick capture write failed:', err);
+    return { ok: false, error: 'Could not write the note.' };
+  }
+}
+
+// Ask the renderer to do the appending, and wait to hear that it did.
+//
+// It has to be the renderer whenever the window is alive, because the tab may
+// be sitting in the editor with keystrokes that haven't autosaved yet —
+// writing the file from here would be overwritten by the renderer's next save
+// and the capture would vanish half a second after appearing to work.
+//
+// No timeout fallback to writing the file ourselves: if the answer is late we
+// cannot know whether it also arrived, and a duplicated paragraph is a worse
+// bug than a save that admits it failed. Saying so leaves the text in the box.
+let quickSeq = 0;
+
+function askRendererToAppend(target, text) {
+  return new Promise((resolve) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return resolve(null);
+    const token = `q${++quickSeq}`;
+    const done = (_e, res) => {
+      if (!res || res.token !== token) return;
+      clearTimeout(timer);
+      ipcMain.off('quick:ack', done);
+      resolve(res);
+    };
+    const timer = setTimeout(() => {
+      ipcMain.off('quick:ack', done);
+      resolve({ ok: false, error: 'Buffer didn’t answer — try again.' });
+    }, 2000);
+    ipcMain.on('quick:ack', done);
+    mainWindow.webContents.send('quick:append', { token, target, text });
+  });
+}
+
+ipcMain.handle('quick:init', () => quickPayload());
+
+ipcMain.on('quick:ready', () => {
+  if (!quickWin || quickWin.isDestroyed()) return;
+  // Bring the app forward first. A window shown by an app that isn't frontmost
+  // is visible but not key: it comes up with no caret, the first thing you type
+  // goes to whatever you were in, and its own blur handler closes it.
+  if (app.focus) app.focus({ steal: true });
+  quickWin.show();
+  quickWin.focus();
+});
+
+ipcMain.on('quick:stash', (_e, { key, text } = {}) => stashQuickDraft(key, text));
+
+ipcMain.on('quick:close', (_e, draft) => {
+  if (quickTarget) stashQuickDraft(quickKey(quickTarget), draft);
+  closeQuickPanel();
+});
+
+ipcMain.handle('quick:save', async (_e, text) => {
+  const t = quickTarget;
+  if (!t) return { ok: false, error: 'Nothing to save to.' };
+  const body = String(text || '');
+  if (!body.trim()) return { ok: false, error: 'Nothing to save.' };
+  const viaRenderer = await askRendererToAppend(t, body);
+  const res = viaRenderer === null ? appendToTargetFile(t, body) : viaRenderer;
+  if (!res.ok) return { ok: false, error: res.error || 'Could not save — try again.' };
+  quickDrafts.delete(quickKey(t));
+  // A new note is only new once; a second capture goes into the tab the first
+  // one created rather than starting another.
+  if (t.kind === 'new' && res.id) quickTarget = { kind: 'scratch', id: res.id, name: res.name };
+  return { ok: true, name: res.name };
+});
 
 // Open files as tabs (menu Open…, recent documents, macOS "Open With").
 function sendOpenFiles(paths) {
@@ -861,6 +1120,8 @@ app.whenReady().then(() => {
   if (process.env.ALCONOTES_TEST_HOOKS) {
     app.__tray = tray;
     app.__showWindow = showWindow;
+    app.__buildTrayMenu = buildTrayMenu;
+    app.__openQuickPanel = openQuickPanel;
   }
   createWindow();
   if (pendingOpenFiles.length) {
