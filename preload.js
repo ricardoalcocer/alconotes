@@ -22,6 +22,7 @@ const incoming = [
   'menu:toggleOutline',
   'quick:append',
   'tab:menuAction',
+  'theme:changed',
 ];
 
 contextBridge.exposeInMainWorld('api', {
@@ -36,6 +37,7 @@ contextBridge.exposeInMainWorld('api', {
   rename: (payload) => ipcRenderer.invoke('file:rename', payload),
   reveal: (filePath) => ipcRenderer.send('file:reveal', filePath),
   tabMenu: (payload) => ipcRenderer.send('tab:menu', payload),
+  themeGet: () => ipcRenderer.invoke('theme:get'),
   exportPdf: (payload) => ipcRenderer.invoke('export:pdf', payload),
   confirm: (opts) => ipcRenderer.invoke('dialog:confirm', opts),
   setDocState: (state) => ipcRenderer.send('doc:state', state),

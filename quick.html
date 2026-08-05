@@ -6,7 +6,7 @@
          preview to render and no images to resolve. Its own script and the
          app's stylesheet, and that's all. -->
     <meta http-equiv="Content-Security-Policy"
-          content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'" />
+          content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src data:" />
     <title>Add to note</title>
     <!-- The app's stylesheet, for one reason: the palette. Light and dark are
          declared in there as custom properties keyed off prefers-color-scheme,
@@ -47,8 +47,10 @@
         letter-spacing: 0.04em;
         text-transform: uppercase;
       }
+      /* The tab's name, in the same hand the tab bar writes it in. */
       .qc-name {
         color: var(--fg);
+        font-family: var(--font-hand);
         font-weight: 600;
         font-size: 12.5px;
         white-space: nowrap;
@@ -100,7 +102,7 @@
       .qc-btn.primary {
         background: var(--accent);
         border-color: var(--accent);
-        color: #ffffff;
+        color: var(--accent-fg);
       }
       .qc-btn.primary:hover { filter: brightness(1.08); }
       .qc-btn:disabled { opacity: 0.5; cursor: default; }
