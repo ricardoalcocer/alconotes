@@ -76,28 +76,39 @@ const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 // Themes CSS can't be asked for with a media query. The main process pushes the
 // name here; everything else about the look lives in styles.css under
 // :root[data-theme="…"], and the editor's own palette is built below.
-const CSS_THEMES = new Set(['paper']);
+const CSS_THEMES = new Set(['paper', 'slate']);
+// The two that are ruled surfaces you write on by hand. They share every
+// structural decision below and differ only in what they're made of.
+const NOTEBOOK_THEMES = new Set(['paper', 'slate']);
 let cssTheme = '';
 
 function makeThemeExtensions() {
-  // Paper is a light theme with a mind of its own — it never consults the
-  // system's dark preference, because a dark sheet of paper is not a thing.
-  const paper = cssTheme === 'paper';
-  const dark = !paper && darkQuery.matches;
+  // A notebook theme never consults the system's dark preference: it decides
+  // for itself, because a dark sheet of paper is not a thing and neither is a
+  // white slate.
+  const notebook = NOTEBOOK_THEMES.has(cssTheme);
+  const slate = cssTheme === 'slate';
+  const dark = slate || (!notebook && darkQuery.matches);
 
-  const palette = paper
+  const palette = cssTheme === 'paper'
     ? { heading: '#26456f', emph: '#2c2a26', strong: '#8a5a00', link: '#155f3a',
         code: '#a2452a', quote: '#8c8577', meta: '#9a9384', list: '#7a4f9c' }
-    : dark
-      ? { heading: '#4aa3ff', emph: '#e6e6e6', strong: '#ffd479', link: '#7ee787',
-          code: '#ff9d70', quote: '#8a8a8e', meta: '#8a8a8e', list: '#c792ea' }
-      : { heading: '#0a5bd3', emph: '#1d1d1f', strong: '#8a5a00', link: '#0f7a2e',
-          code: '#b1370a', quote: '#86868b', meta: '#86868b', list: '#7b3fb5' };
+    : slate
+      // Coloured chalks. Nothing saturated — chalk is pigment in a lot of
+      // white, and a pure hue on a slate reads as a screen again.
+      ? { heading: '#8fc7e8', emph: '#e9e7dc', strong: '#f2d98a', link: '#a8d9a0',
+          code: '#f0a9a0', quote: '#949c97', meta: '#8a918d', list: '#d3b0e0' }
+      : dark
+        ? { heading: '#4aa3ff', emph: '#e6e6e6', strong: '#ffd479', link: '#7ee787',
+            code: '#ff9d70', quote: '#8a8a8e', meta: '#8a8a8e', list: '#c792ea' }
+        : { heading: '#0a5bd3', emph: '#1d1d1f', strong: '#8a5a00', link: '#0f7a2e',
+            code: '#b1370a', quote: '#86868b', meta: '#86868b', list: '#7b3fb5' };
 
-  // On ruled paper every line has to be exactly one rule tall, so the headings
-  // keep their weight and colour but give up their extra size. It's the one
-  // thing the paper theme takes away, and it buys text that sits on the lines.
-  const headingSizes = paper
+  // On a ruled surface every line has to be exactly one rule tall, so the
+  // headings keep their weight and colour but give up their extra size. It's
+  // the one thing these themes take away, and it buys text that sits on the
+  // lines instead of drifting past them.
+  const headingSizes = notebook
     ? []
     : [
         { tag: t.heading1, color: palette.heading, fontWeight: '700', fontSize: '1.3em' },
@@ -148,13 +159,13 @@ function makeThemeExtensions() {
       caretColor: 'var(--accent)',
       padding: '8px 0',
       lineHeight: '1.6',
-      ...(paper ? ruled : {}),
+      ...(notebook ? ruled : {}),
     },
     '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--accent)', borderLeftWidth: '2px' },
     '&.cm-focused .cm-selectionBackground, ::selection': {
-      backgroundColor: paper ? '#e2d9b380' : dark ? '#33415580' : '#b3d4fc80',
+      backgroundColor: notebook ? (slate ? '#4d5a5680' : '#e2d9b380') : dark ? '#33415580' : '#b3d4fc80',
     },
-    '.cm-selectionBackground': { backgroundColor: paper ? '#e6ddba' : dark ? '#2a3140' : '#d7e6ff' },
+    '.cm-selectionBackground': { backgroundColor: notebook ? (slate ? '#414c49' : '#e6ddba') : dark ? '#2a3140' : '#d7e6ff' },
     // On paper the line numbers move into the margin — no rule of their own,
     // because the red one a few pixels to their right is already the divider a
     // notebook uses.
@@ -162,7 +173,7 @@ function makeThemeExtensions() {
       backgroundColor: 'var(--bg)',
       color: 'var(--muted)',
       border: 'none',
-      borderRight: paper ? 'none' : '1px solid var(--border)',
+      borderRight: notebook ? 'none' : '1px solid var(--border)',
       // The numbers stay typeset even here: handwritten digits turn 10, 11 and
       // 12 into the same shape, and a line number you have to squint at is
       // worse than one that doesn't match the rest of the sheet.
@@ -170,9 +181,9 @@ function makeThemeExtensions() {
     },
     // Paper has rules to show you where you are; a highlight band on top of
     // them would be one guide too many.
-    '.cm-activeLine': { backgroundColor: paper ? 'transparent' : dark ? '#ffffff08' : '#00000005' },
+    '.cm-activeLine': { backgroundColor: notebook ? 'transparent' : dark ? '#ffffff08' : '#00000005' },
     '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--fg)' },
-    '.cm-scroller': { padding: paper ? '0 12px' : '0 16px' },
+    '.cm-scroller': { padding: notebook ? '0 12px' : '0 16px' },
     '.cm-selectionMatch': { backgroundColor: dark ? '#3a4a2f' : '#e4f0c7' },
     '.cm-searchMatch': { backgroundColor: dark ? '#5a4a1f' : '#fff2a8', outline: '1px solid #d0b64a' },
     '.cm-searchMatch-selected': { backgroundColor: dark ? '#7a5a1f' : '#ffd54a' },

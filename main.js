@@ -87,12 +87,12 @@ const NOTEBOOK_ID_RE = /^nb-[a-z0-9]+$/;
 // — there is no media query for "sheet of paper" — so it is pushed to the
 // renderer as an attribute instead, and has to declare which side of the light
 // line it sits on so the traffic lights and menus underneath still match.
-const THEMES = ['system', 'light', 'dark', 'paper'];
-const CSS_THEMES = new Set(['paper']);
-const NATIVE_SOURCE = { paper: 'light' };
+const THEMES = ['system', 'light', 'dark', 'paper', 'slate'];
+const CSS_THEMES = new Set(['paper', 'slate']);
+const NATIVE_SOURCE = { paper: 'light', slate: 'dark' };
 // What the window is painted before the first frame arrives, so a launch or a
 // theme switch doesn't flash the wrong colour.
-const THEME_BG = { light: '#ffffff', dark: '#1e1e1e', paper: '#faf6e9' };
+const THEME_BG = { light: '#ffffff', dark: '#1e1e1e', paper: '#faf6e9', slate: '#2c3230' };
 
 const MD_FILTERS = [
   { name: 'Markdown', extensions: ['md', 'markdown'] },
@@ -1120,9 +1120,11 @@ function buildMenu() {
             { label: 'Light', type: 'radio', checked: themePref === 'light', click: () => setTheme('light') },
             { label: 'Dark', type: 'radio', checked: themePref === 'dark', click: () => setTheme('dark') },
             { type: 'separator' },
-            // Below the line because it isn't a third shade of the same thing —
-            // it repaints the app rather than picking a side of the light line.
+            // Below the line because these aren't further shades of the same
+            // thing — they repaint the app rather than picking a side of the
+            // light line. The two of them are one notebook and its opposite.
             { label: 'Paper', type: 'radio', checked: themePref === 'paper', click: () => setTheme('paper') },
+            { label: 'Slate', type: 'radio', checked: themePref === 'slate', click: () => setTheme('slate') },
           ],
         },
         { type: 'separator' },

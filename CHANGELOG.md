@@ -8,6 +8,16 @@ Every PR bumps the version and adds an entry — minor for features, patch for f
 > when versioning discipline was introduced in 0.18.0 (#23): each feature PR
 > counted as a minor bump, each fix as a patch, dated by its actual merge.
 
+## [0.25.0] — 2026-08-05
+- **Slate** — Paper inverted: a writing slate. Dark stone with grit in it,
+  faintly ruled, a red chalk margin, and the chrome written in Chalkduster.
+  Everything structural is shared with Paper — the two are one notebook and its
+  opposite, and adding it was a palette, a hand, and two list entries, which is
+  what the theme system was for. (#31)
+- `--accent-fg` — what's legible printed on top of the accent colour. Blue chalk
+  is pale, so the white-on-accent text in the Save button and the Preview toggle
+  would have been a button you can see but can't read. (#31)
+
 ## [0.24.0] — 2026-08-05
 - **Themes** — **View → Appearance** is no longer only light and dark. A theme
   that is more than a palette can't be asked for with a media query, so the main
