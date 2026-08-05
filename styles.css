@@ -9,6 +9,15 @@
   --preview-bg: #fbfbfd;
   --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-mono: "SF Mono", ui-monospace, "JetBrains Mono", "Menlo", monospace;
+  /* Only the notebook themes write by hand; everywhere else the chrome font is
+     the UI font, so a rule can ask for --font-hand unconditionally. */
+  --font-hand: var(--font-ui);
+  /* What is legible printed on top of --accent. Every accent so far is dark
+     enough for white; a pale one (chalk) has to say so. */
+  --accent-fg: #ffffff;
+  --rule: transparent;
+  --margin-line: transparent;
+  --paper-grain: none;
   color-scheme: light;
 }
 
@@ -24,6 +33,128 @@
     --preview-bg: #232326;
     color-scheme: dark;
   }
+}
+
+/* ---------------------------------------------------------------------------
+   Themes
+   ---------------------------------------------------------------------------
+   Light and dark are the media query above. A theme that is more than a
+   palette can't be asked for that way, so the main process sets data-theme on
+   the root and the block below redefines the same variables. Because every
+   colour in this file is a variable, that is nearly the whole job — the rules
+   after it are the parts a palette can't say: which text is handwritten, and
+   what the writing surface is made of.
+   --------------------------------------------------------------------------- */
+
+/* Paper — a sheet of ruled notebook paper, written on by hand. Deliberately
+   has no dark twin: the main process pins the native chrome to light for it,
+   because a dark sheet of paper is not a thing. */
+:root[data-theme="paper"] {
+  --bg: #faf6e9;
+  --fg: #2f2b24;
+  --muted: #8c8474;
+  --border: #ddd3b8;
+  --status-bg: #f2ecd9;
+  --accent: #2f5fa8;          /* fountain-pen blue */
+  --mark-bg: #ffe7a3;
+  --preview-bg: #f7f2e0;
+  --rule: #cbd9e8;            /* the pale blue line you write on */
+  --margin-line: #d99a95;     /* and the red one you're meant to stay right of */
+  --font-hand: "Noteworthy", "Bradley Hand", "Marker Felt", cursive;
+  /* A little tooth in the paper. Fine enough to read as texture rather than as
+     noise, and it only ever shows on the writing surfaces. */
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.09'/%3E%3C/svg%3E");
+  color-scheme: light;
+}
+
+/* Slate — the same notebook, inverted. A writing slate: dark stone with a
+   little grit in it, ruled faintly, and written on in chalk. Its rules are the
+   ones below; only the palette and the hand are different. */
+:root[data-theme="slate"] {
+  --bg: #2c3230;
+  --fg: #e9e7dc;              /* chalk, not white — chalk is never quite white */
+  --muted: #949c97;
+  --border: #3f4644;
+  --status-bg: #252b29;
+  --accent: #8fc7e8;          /* blue chalk */
+  --mark-bg: #5c5322;
+  --preview-bg: #303634;
+  --rule: #454e4b;            /* a rule scored into the stone, barely there */
+  --margin-line: #a6706a;     /* red chalk */
+  --font-hand: "Chalkduster", "Chalkboard SE", "Bradley Hand", cursive;
+  /* Blue chalk is pale — white on top of it is unreadable, so what sits on the
+     accent here is the stone. */
+  --accent-fg: #202624;
+  /* Grit rather than tooth, and lighter than the stone rather than darker —
+     dust sits on a slate, it doesn't sink into it. */
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='4'/%3E%3C/filter%3E%3Crect width='120' height='120' fill='%23ffffff' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
+  color-scheme: dark;
+}
+
+/* ---- The notebook themes ----------------------------------------------------
+   Paper and Slate are one idea and its opposite, so everything except the
+   palette and the hand is shared. A third notebook joins by adding itself to
+   these lists. */
+
+/* The handwritten parts: the labels a person would have written on a real
+   notebook — the tabs, the buttons, the margins. Not the note itself, which
+   stays in a font you can read a thousand words of. */
+:root[data-theme="paper"] .tab-name, :root[data-theme="slate"] .tab-name,
+:root[data-theme="paper"] .tab-rename, :root[data-theme="slate"] .tab-rename,
+:root[data-theme="paper"] #tab-new, :root[data-theme="slate"] #tab-new,
+:root[data-theme="paper"] #toolbar button, :root[data-theme="slate"] #toolbar button,
+:root[data-theme="paper"] #toggle-preview, :root[data-theme="slate"] #toggle-preview,
+:root[data-theme="paper"] #outline-title, :root[data-theme="slate"] #outline-title,
+:root[data-theme="paper"] .outline-item, :root[data-theme="slate"] .outline-item,
+:root[data-theme="paper"] #statusbar, :root[data-theme="slate"] #statusbar,
+:root[data-theme="paper"] #table-picker-label, :root[data-theme="slate"] #table-picker-label {
+  font-family: var(--font-hand);
+}
+
+/* The code button keeps its monospace either way — it is a picture of code. */
+:root[data-theme="paper"] #toolbar .g-code,
+:root[data-theme="slate"] #toolbar .g-code { font-family: var(--font-mono); font-size: 10px; }
+
+/* The tab bar is the top of the page rather than a strip of chrome above it. */
+:root[data-theme="paper"] .tab.active,
+:root[data-theme="slate"] .tab.active { box-shadow: inset 0 2px 0 var(--margin-line); }
+
+:root[data-theme="paper"] #outline-title,
+:root[data-theme="slate"] #outline-title {
+  letter-spacing: 0.04em;
+  text-transform: none;
+  font-size: 11px;
+}
+
+/* The preview is the same surface, so it gets the same grain, and its headings
+   are written on rather than typeset. */
+:root[data-theme="paper"] #preview,
+:root[data-theme="slate"] #preview { background-image: var(--paper-grain); }
+
+:root[data-theme="paper"] .markdown-body :is(h1, h2, h3, h4, h5, h6),
+:root[data-theme="slate"] .markdown-body :is(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--font-hand);
+  font-weight: 400;
+}
+:root[data-theme="paper"] .markdown-body :is(h1, h2),
+:root[data-theme="slate"] .markdown-body :is(h1, h2) { border-bottom-color: var(--margin-line); }
+
+/* Noteworthy runs small and light, so Paper's chrome is nudged up a point to
+   stay as readable as the system font it replaced. Chalkduster has the opposite
+   problem — it is wide and heavy — so Slate leaves the sizes alone and takes
+   the weight off instead. */
+:root[data-theme="paper"] .tab { font-size: 13px; }
+:root[data-theme="paper"] #toolbar button { font-size: 13px; font-weight: 500; }
+:root[data-theme="paper"] #statusbar { font-size: 12px; }
+:root[data-theme="paper"] #outline-pane { font-size: 13px; }
+
+:root[data-theme="slate"] #toolbar button { font-weight: 400; }
+:root[data-theme="slate"] .markdown-body strong { font-weight: 600; }
+/* Chalk doesn't sit flush on stone — it scatters a little dust around itself. */
+:root[data-theme="slate"] .tab-name,
+:root[data-theme="slate"] #toolbar button,
+:root[data-theme="slate"] .markdown-body :is(h1, h2, h3, h4, h5, h6) {
+  text-shadow: 0 0 1.5px rgba(233, 231, 220, 0.28);
 }
 
 * { box-sizing: border-box; }
@@ -277,7 +408,7 @@ html, body {
 #outline-resizer:hover, body.outline-resizing #outline-resizer { background: var(--accent); opacity: 0.35; }
 body.outline-resizing { cursor: col-resize; user-select: none; }
 #tb-outline[aria-pressed="true"] {
-  color: #fff;
+  color: var(--accent-fg);
   background: var(--accent);
 }
 #preview-pane { flex: 1 1 50%; background: var(--preview-bg); border-left: 1px solid var(--border); }
@@ -352,7 +483,7 @@ body.outline-resizing { cursor: col-resize; user-select: none; }
 #toggle-preview:hover { background: rgba(135,131,120,0.15); }
 #toggle-preview svg { display: block; }
 #toggle-preview[aria-pressed="true"] {
-  color: #fff;
+  color: var(--accent-fg);
   background: var(--accent);
 }
 

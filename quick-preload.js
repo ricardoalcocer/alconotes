@@ -21,4 +21,7 @@ contextBridge.exposeInMainWorld('quick', {
   stash: (key, text) => ipcRenderer.send('quick:stash', { key, text }),
   // re-pointed at another tab while open
   onTarget: (fn) => ipcRenderer.on('quick:target', (_e, t) => fn(t)),
+  // the app's theme changed under it — a panel left on the old one would look
+  // like a window from another program
+  onTheme: (fn) => ipcRenderer.on('theme:changed', (_e, t) => fn(t)),
 });

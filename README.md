@@ -56,6 +56,7 @@ left off.
 | 👀 **Optional live preview** | A one-click toggle (or `⌘⇧P`) for a rendered side-by-side preview — scroll-synced both ways in split view. Off by default — it's there when you want it. Task-list checkboxes are live — tick one in the preview and it's checked off in the note. |
 | 🧭 **Outline sidebar** | `⌘⇧O` (or the toolbar's sidebar button) opens a left pane with the note's heading structure — click a heading to jump there. Live as you type, cursor tracked, drag the edge to resize. |
 | 🌗 **Native & theme-aware** | Hidden-inset title bar, system fonts, and light/dark that follows macOS — or force it in **View → Appearance** (remembered across launches). |
+| 📝 **Notebook themes** | **View → Appearance → Paper** turns the window into a sheet of ruled notebook paper — cream stock, a blue rule under every line, a red margin, and the tabs, toolbar and headings written by hand. **Slate** is the same notebook inverted: dark stone, faint rules, written in chalk. |
 | 💾 **Save only if you want** | `⌘S` on a notebook tab saves it to disk — the tab simply becomes that file. `⌘O` opens existing files in tabs. |
 | ☑️ **Live checkboxes** | `- [ ]` task lists render as real checkboxes — tick one in the preview and it's checked off in the note itself. `⌘⇧X` turns any line into one. |
 | 🖍 **Highlights** | Bear-style `==highlighted text==` renders as a real highlight — in the preview and in exported PDFs. `⌘⇧H` wraps the selection. |
@@ -164,6 +165,9 @@ close), so they survive quits without a save.
 - [x] **New note from clipboard** — the clipboard becomes a fresh tab in one click
 - [x] **Quick capture** — "Add to" any open tab from the menu bar, without leaving what you're in
 - [x] **Nameable tabs** — rename a tab from its right-click menu; file tabs rename the file
+- [x] **Themes** — a theme is a block of variables plus an attribute
+- [x] **Paper** and **Slate** — a ruled notebook and its inverse, written by hand and in chalk
+- [ ] More themes on the same footing (a typewriter page, a terminal)
 - [ ] Optional custom notebook location (iCloud/Dropbox sync)
 - [ ] Export to HTML
 

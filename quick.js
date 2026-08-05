@@ -21,7 +21,16 @@ function say(msg, bad) {
   hint.classList.toggle('bad', !!bad);
 }
 
+// The panel borrows the app's palette from styles.css, so wearing the app's
+// theme is a matter of wearing the same attribute.
+function applyTheme(name) {
+  if (name) document.documentElement.dataset.theme = name;
+  else delete document.documentElement.dataset.theme;
+}
+window.quick.onTheme(applyTheme);
+
 function paint(t) {
+  applyTheme(t.theme);
   // Pointed somewhere new while holding text: give it back, labelled with the
   // tab it was meant for. The panel is the only place that text exists, so
   // this has to happen before the box is overwritten.

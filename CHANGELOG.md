@@ -8,6 +8,31 @@ Every PR bumps the version and adds an entry — minor for features, patch for f
 > when versioning discipline was introduced in 0.18.0 (#23): each feature PR
 > counted as a minor bump, each fix as a patch, dated by its actual merge.
 
+## [0.25.0] — 2026-08-05
+- **Slate** — Paper inverted: a writing slate. Dark stone with grit in it,
+  faintly ruled, a red chalk margin, and the chrome written in Chalkduster.
+  Everything structural is shared with Paper — the two are one notebook and its
+  opposite, and adding it was a palette, a hand, and two list entries, which is
+  what the theme system was for. (#31)
+- `--accent-fg` — what's legible printed on top of the accent colour. Blue chalk
+  is pale, so the white-on-accent text in the Save button and the Preview toggle
+  would have been a button you can see but can't read. (#31)
+
+## [0.24.0] — 2026-08-05
+- **Themes** — **View → Appearance** is no longer only light and dark. A theme
+  that is more than a palette can't be asked for with a media query, so the main
+  process now pushes one to every window as an attribute, and each theme
+  declares which side of the light line it sits on so the native chrome
+  underneath still matches. The quick-capture panel wears it too. (#31)
+- **Paper** — the first of them: a sheet of ruled notebook paper. Cream stock
+  with a little tooth in it, a blue rule every line, a red margin down the left,
+  and the chrome — tab names, toolbar, outline, status bar, and the preview's
+  headings — written by hand in Noteworthy. Every editor line is exactly one
+  rule tall, which is the one thing it costs: headings keep their weight and
+  colour but not their extra size. (#31)
+- The note itself stays typeset, and PDF export is unchanged — a theme is how
+  Buffer looks, not what your documents become. (#31)
+
 ## [0.23.0] — 2026-08-05
 - **Rename a tab** — right-click any tab (or double-click its name) and type a
   new one. Notebook tabs were all called "Notebook", which made the menu bar's

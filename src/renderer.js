@@ -73,20 +73,52 @@ md.core.ruler.push('task_lists', (state) => {
 // ---------------------------------------------------------------------------
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
-function makeThemeExtensions() {
-  const dark = darkQuery.matches;
+// Themes CSS can't be asked for with a media query. The main process pushes the
+// name here; everything else about the look lives in styles.css under
+// :root[data-theme="…"], and the editor's own palette is built below.
+const CSS_THEMES = new Set(['paper', 'slate']);
+// The two that are ruled surfaces you write on by hand. They share every
+// structural decision below and differ only in what they're made of.
+const NOTEBOOK_THEMES = new Set(['paper', 'slate']);
+let cssTheme = '';
 
-  const palette = dark
-    ? { heading: '#4aa3ff', emph: '#e6e6e6', strong: '#ffd479', link: '#7ee787',
-        code: '#ff9d70', quote: '#8a8a8e', meta: '#8a8a8e', list: '#c792ea' }
-    : { heading: '#0a5bd3', emph: '#1d1d1f', strong: '#8a5a00', link: '#0f7a2e',
-        code: '#b1370a', quote: '#86868b', meta: '#86868b', list: '#7b3fb5' };
+function makeThemeExtensions() {
+  // A notebook theme never consults the system's dark preference: it decides
+  // for itself, because a dark sheet of paper is not a thing and neither is a
+  // white slate.
+  const notebook = NOTEBOOK_THEMES.has(cssTheme);
+  const slate = cssTheme === 'slate';
+  const dark = slate || (!notebook && darkQuery.matches);
+
+  const palette = cssTheme === 'paper'
+    ? { heading: '#26456f', emph: '#2c2a26', strong: '#8a5a00', link: '#155f3a',
+        code: '#a2452a', quote: '#8c8577', meta: '#9a9384', list: '#7a4f9c' }
+    : slate
+      // Coloured chalks. Nothing saturated — chalk is pigment in a lot of
+      // white, and a pure hue on a slate reads as a screen again.
+      ? { heading: '#8fc7e8', emph: '#e9e7dc', strong: '#f2d98a', link: '#a8d9a0',
+          code: '#f0a9a0', quote: '#949c97', meta: '#8a918d', list: '#d3b0e0' }
+      : dark
+        ? { heading: '#4aa3ff', emph: '#e6e6e6', strong: '#ffd479', link: '#7ee787',
+            code: '#ff9d70', quote: '#8a8a8e', meta: '#8a8a8e', list: '#c792ea' }
+        : { heading: '#0a5bd3', emph: '#1d1d1f', strong: '#8a5a00', link: '#0f7a2e',
+            code: '#b1370a', quote: '#86868b', meta: '#86868b', list: '#7b3fb5' };
+
+  // On a ruled surface every line has to be exactly one rule tall, so the
+  // headings keep their weight and colour but give up their extra size. It's
+  // the one thing these themes take away, and it buys text that sits on the
+  // lines instead of drifting past them.
+  const headingSizes = notebook
+    ? []
+    : [
+        { tag: t.heading1, color: palette.heading, fontWeight: '700', fontSize: '1.3em' },
+        { tag: t.heading2, color: palette.heading, fontWeight: '700', fontSize: '1.18em' },
+        { tag: t.heading3, color: palette.heading, fontWeight: '700', fontSize: '1.08em' },
+      ];
 
   const mdHighlight = HighlightStyle.define([
     { tag: t.heading, color: palette.heading, fontWeight: '700' },
-    { tag: t.heading1, color: palette.heading, fontWeight: '700', fontSize: '1.3em' },
-    { tag: t.heading2, color: palette.heading, fontWeight: '700', fontSize: '1.18em' },
-    { tag: t.heading3, color: palette.heading, fontWeight: '700', fontSize: '1.08em' },
+    ...headingSizes,
     { tag: t.strong, color: palette.strong, fontWeight: '700' },
     { tag: t.emphasis, color: palette.emph, fontStyle: 'italic' },
     { tag: t.strikethrough, textDecoration: 'line-through' },
@@ -97,6 +129,24 @@ function makeThemeExtensions() {
     { tag: [t.meta, t.comment], color: palette.meta },
     { tag: t.contentSeparator, color: palette.meta },
   ]);
+
+  // The sheet itself: a rule every 24px and a margin down the left, painted on
+  // the content so they scroll with the text rather than sitting behind it.
+  // Every line box is exactly one rule tall, which is what makes the text sit
+  // on the lines instead of drifting past them.
+  const RULE = 24;
+  const ruled = {
+    padding: `0 0 0 ${RULE * 2 - 4}px`,
+    lineHeight: `${RULE}px`,
+    backgroundImage: [
+      'var(--paper-grain)',
+      'linear-gradient(var(--margin-line), var(--margin-line))',
+      `linear-gradient(to bottom, transparent 0, transparent ${RULE - 1}px, var(--rule) ${RULE - 1}px, var(--rule) ${RULE}px)`,
+    ].join(', '),
+    backgroundSize: `120px 120px, 1px 100%, 100% ${RULE}px`,
+    backgroundPosition: `0 0, ${RULE + 10}px 0, 0 0`,
+    backgroundRepeat: 'repeat, no-repeat, repeat',
+  };
 
   const editorTheme = EditorView.theme({
     '&': {
@@ -109,20 +159,31 @@ function makeThemeExtensions() {
       caretColor: 'var(--accent)',
       padding: '8px 0',
       lineHeight: '1.6',
+      ...(notebook ? ruled : {}),
     },
     '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--accent)', borderLeftWidth: '2px' },
-    '&.cm-focused .cm-selectionBackground, ::selection': { backgroundColor: dark ? '#33415580' : '#b3d4fc80' },
-    '.cm-selectionBackground': { backgroundColor: dark ? '#2a3140' : '#d7e6ff' },
+    '&.cm-focused .cm-selectionBackground, ::selection': {
+      backgroundColor: notebook ? (slate ? '#4d5a5680' : '#e2d9b380') : dark ? '#33415580' : '#b3d4fc80',
+    },
+    '.cm-selectionBackground': { backgroundColor: notebook ? (slate ? '#414c49' : '#e6ddba') : dark ? '#2a3140' : '#d7e6ff' },
+    // On paper the line numbers move into the margin — no rule of their own,
+    // because the red one a few pixels to their right is already the divider a
+    // notebook uses.
     '.cm-gutters': {
       backgroundColor: 'var(--bg)',
       color: 'var(--muted)',
       border: 'none',
-      borderRight: '1px solid var(--border)',
+      borderRight: notebook ? 'none' : '1px solid var(--border)',
+      // The numbers stay typeset even here: handwritten digits turn 10, 11 and
+      // 12 into the same shape, and a line number you have to squint at is
+      // worse than one that doesn't match the rest of the sheet.
       fontFamily: 'var(--font-mono)',
     },
-    '.cm-activeLine': { backgroundColor: dark ? '#ffffff08' : '#00000005' },
+    // Paper has rules to show you where you are; a highlight band on top of
+    // them would be one guide too many.
+    '.cm-activeLine': { backgroundColor: notebook ? 'transparent' : dark ? '#ffffff08' : '#00000005' },
     '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--fg)' },
-    '.cm-scroller': { padding: '0 16px' },
+    '.cm-scroller': { padding: notebook ? '0 12px' : '0 16px' },
     '.cm-selectionMatch': { backgroundColor: dark ? '#3a4a2f' : '#e4f0c7' },
     '.cm-searchMatch': { backgroundColor: dark ? '#5a4a1f' : '#fff2a8', outline: '1px solid #d0b64a' },
     '.cm-searchMatch-selected': { backgroundColor: dark ? '#7a5a1f' : '#ffd54a' },
@@ -138,6 +199,16 @@ const themeComp = new Compartment();
 darkQuery.addEventListener('change', () => {
   view.dispatch({ effects: themeComp.reconfigure(makeThemeExtensions()) });
 });
+
+// The rest of the app is repainted by the attribute alone — every colour in
+// styles.css is a variable, so a theme is a block that redefines them. Only the
+// editor needs telling, because CodeMirror carries its own stylesheet.
+function applyTheme(name) {
+  cssTheme = CSS_THEMES.has(name) ? name : '';
+  if (cssTheme) document.documentElement.dataset.theme = cssTheme;
+  else delete document.documentElement.dataset.theme;
+  if (view) view.dispatch({ effects: themeComp.reconfigure(makeThemeExtensions()) });
+}
 
 // ---------------------------------------------------------------------------
 // Tabs
@@ -1501,6 +1572,7 @@ if (window.api) {
     else filesBeforeBoot.push(...files);
   });
   window.api.on('window:saveAllAndClose', () => saveAllAndClose());
+  window.api.on('theme:changed', (name) => applyTheme(name));
   window.api.on('menu:newTab', () => {
     if (booted) newScratchTab();
     else newTabsBeforeBoot.push(() => newScratchTab());
@@ -1547,6 +1619,9 @@ if (window.api) {
 async function init() {
   setViewMode('editor');
   if (!window.api) return;
+  // Before the session, so the first thing painted is already in the right
+  // theme rather than a light window that turns into paper a frame later.
+  applyTheme(await window.api.themeGet());
   const session = await window.api.sessionLoad();
   tabs = session.tabs.map((f) => (f.kind === 'scratch'
     ? { kind: 'scratch', id: f.id, name: f.name, state: freshState(f.content), savedText: f.content, dirty: false }
