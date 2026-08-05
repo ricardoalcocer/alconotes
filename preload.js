@@ -21,6 +21,7 @@ const incoming = [
   'menu:exportPdf',
   'menu:toggleOutline',
   'quick:append',
+  'tab:menuAction',
 ];
 
 contextBridge.exposeInMainWorld('api', {
@@ -32,6 +33,9 @@ contextBridge.exposeInMainWorld('api', {
   imageBaseDir: (tab) => ipcRenderer.invoke('image:baseDir', tab),
   save: (payload) => ipcRenderer.invoke('file:save', payload),
   saveAs: (payload) => ipcRenderer.invoke('file:saveAs', payload),
+  rename: (payload) => ipcRenderer.invoke('file:rename', payload),
+  reveal: (filePath) => ipcRenderer.send('file:reveal', filePath),
+  tabMenu: (payload) => ipcRenderer.send('tab:menu', payload),
   exportPdf: (payload) => ipcRenderer.invoke('export:pdf', payload),
   confirm: (opts) => ipcRenderer.invoke('dialog:confirm', opts),
   setDocState: (state) => ipcRenderer.send('doc:state', state),

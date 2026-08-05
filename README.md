@@ -51,6 +51,7 @@ left off.
 |---|---|
 | 📓 **Perpetual notebook** | Launches straight into your always-there note. Auto-saved continuously — never marked "unsaved", never nags you on quit. |
 | 🗂 **Tabs** | Mix perpetual notebook tabs with real files from disk in one window — the whole layout, window size and position included, is restored on relaunch. |
+| 🏷 **Nameable tabs** | Right-click a tab (or double-click its name) to rename it — so the menu bar's **Add to** list reads *Groceries* and *Standup* instead of three tabs called "Notebook". Renaming a file tab renames the file itself. |
 | ✍️ **Real Markdown editor** | CodeMirror 6 with live syntax highlighting, line numbers, active-line highlight, bracket matching & soft wrap. `⌘`-click any link to open it in your browser. |
 | 👀 **Optional live preview** | A one-click toggle (or `⌘⇧P`) for a rendered side-by-side preview — scroll-synced both ways in split view. Off by default — it's there when you want it. Task-list checkboxes are live — tick one in the preview and it's checked off in the note. |
 | 🧭 **Outline sidebar** | `⌘⇧O` (or the toolbar's sidebar button) opens a left pane with the note's heading structure — click a heading to jump there. Live as you type, cursor tracked, drag the edge to resize. |
@@ -129,7 +130,7 @@ close), so they survive quits without a save.
 | Highlight | `⌘⇧H` | | Split View | `⌘⇧D` |
 | Close Tab | `⌘W` | | Go to Tab 1–9 | `⌘1`–`⌘9` (`⌘9` = last) |
 | Export as PDF | `⌘⌥P` | | Always on Top | `⌘⌥T` |
-| Toggle Outline | `⌘⇧O` | | | |
+| Toggle Outline | `⌘⇧O` | | Rename Tab | double-click the tab |
 
 ## 🧱 How it's built
 
@@ -162,6 +163,7 @@ close), so they survive quits without a save.
 - [x] **Outline sidebar** — heading structure at a glance, click to jump
 - [x] **New note from clipboard** — the clipboard becomes a fresh tab in one click
 - [x] **Quick capture** — "Add to" any open tab from the menu bar, without leaving what you're in
+- [x] **Nameable tabs** — rename a tab from its right-click menu; file tabs rename the file
 - [ ] Optional custom notebook location (iCloud/Dropbox sync)
 - [ ] Export to HTML
 

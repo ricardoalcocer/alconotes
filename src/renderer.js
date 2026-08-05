@@ -432,6 +432,46 @@ function activateTab() {
 // ---------------------------------------------------------------------------
 const tabbarEl = document.getElementById('tabbar');
 
+// The tab being renamed, if any. Renaming is a state of the tab bar rather than
+// a widget that floats over it, so a re-render for any other reason (a save, a
+// dirty dot) redraws the box you are typing in instead of dropping it.
+let renaming = -1;
+
+function beginRename(i) {
+  if (!tabs[i]) return;
+  renaming = i;
+  renderTabs();
+}
+
+// A notebook tab's name is its own; a file tab's name is the file's, so the
+// rename has to reach the disk. Either way the tab bar goes back to normal.
+async function commitRename(i, value) {
+  const tab = tabs[i];
+  renaming = -1;
+  const next = String(value || '').trim();
+  if (!tab || !next || next === tab.name) return renderTabs();
+
+  if (tab.kind === 'scratch') {
+    tab.name = next;
+  } else {
+    const res = await window.api.rename({ path: tab.path, name: next });
+    if (!res || !res.ok) {
+      renderTabs();
+      await window.api.confirm({
+        message: `Couldn’t rename “${tab.name}”.`,
+        detail: (res && res.error) || 'The file could not be renamed.',
+        buttons: ['OK'],
+      });
+      return;
+    }
+    tab.path = res.path;
+    tab.name = res.name;
+  }
+  renderTabs();
+  saveSession();
+  notifyState();
+}
+
 function renderTabs() {
   tabbarEl.textContent = '';
   tabs.forEach((tab, i) => {
@@ -454,10 +494,21 @@ function renderTabs() {
     close.textContent = '×';
     close.title = 'Close Tab (⌘W)';
 
-    el.append(dot, name, key, close);
+    el.append(dot, i === renaming ? renameBox(tab, i) : name, key, close);
     el.addEventListener('mousedown', (e) => {
-      if (e.button !== 0 || e.target === close) return;
+      if (e.button !== 0 || e.target === close || i === renaming) return;
       switchTab(i);
+    });
+    el.addEventListener('dblclick', (e) => {
+      if (e.target === close || i === renaming) return;
+      beginRename(i);
+    });
+    // Ours, so the editor's copy/paste menu doesn't answer for the tab bar.
+    el.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (i === renaming) return;
+      switchTab(i);
+      window.api.tabMenu({ index: i, kind: tab.kind, name: tab.name });
     });
     el.addEventListener('auxclick', (e) => {
       if (e.button === 1) closeTab(i);
@@ -473,6 +524,42 @@ function renderTabs() {
   plus.title = 'New Tab (⌘T)';
   plus.addEventListener('click', () => newScratchTab());
   tabbarEl.appendChild(plus);
+}
+
+// The name, swapped for a box you can type in — in place, at the same size, so
+// the tab doesn't jump when it turns editable.
+function renameBox(tab, i) {
+  const input = document.createElement('input');
+  input.className = 'tab-rename';
+  input.type = 'text';
+  input.value = tab.name;
+  input.spellcheck = false;
+
+  let done = false;
+  const finish = (commit) => {
+    if (done) return;
+    done = true;
+    if (commit) commitRename(i, input.value);
+    else { renaming = -1; renderTabs(); }
+  };
+
+  input.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') finish(true);
+    else if (e.key === 'Escape') finish(false);
+  });
+  input.addEventListener('blur', () => finish(true));
+  input.addEventListener('mousedown', (e) => e.stopPropagation());
+  input.addEventListener('dblclick', (e) => e.stopPropagation());
+
+  requestAnimationFrame(() => {
+    input.focus();
+    // Finder's habit: the extension is preselected out of the way, because it
+    // is the name you came to change and .md is rarely part of it.
+    const dot = tab.kind === 'file' ? tab.name.lastIndexOf('.') : -1;
+    input.setSelectionRange(0, dot > 0 ? dot : input.value.length);
+  });
+  return input;
 }
 
 function switchTab(i) {
@@ -1423,6 +1510,13 @@ if (window.api) {
     else newTabsBeforeBoot.push(() => newScratchTab(text));
   });
   window.api.on('menu:closeTab', () => closeTab(active));
+  window.api.on('tab:menuAction', ({ index, action }) => {
+    const tab = tabs[index];
+    if (!tab) return;
+    if (action === 'rename') beginRename(index);
+    else if (action === 'close') closeTab(index);
+    else if (action === 'reveal' && tab.kind === 'file') window.api.reveal(tab.path);
+  });
   window.api.on('menu:save', () => { if (tabs[active]) saveTab(tabs[active]); });
   window.api.on('menu:saveAs', () => { if (tabs[active]) saveTabAs(tabs[active]); });
   window.api.on('menu:find', () => openSearchPanel(view));

@@ -8,6 +8,19 @@ Every PR bumps the version and adds an entry — minor for features, patch for f
 > when versioning discipline was introduced in 0.18.0 (#23): each feature PR
 > counted as a minor bump, each fix as a patch, dated by its actual merge.
 
+## [0.23.0] — 2026-08-05
+- **Rename a tab** — right-click any tab (or double-click its name) and type a
+  new one. Notebook tabs were all called "Notebook", which made the menu bar's
+  **Add to** list a row of identical names; now they can be called what they
+  are, and the name is remembered across launches. (#30)
+- Renaming a **file** tab renames the file on disk — a tab that carried a
+  nickname the filesystem knew nothing about would forget it the moment the file
+  was reopened. It keeps the extension if you don't type one, refuses a name
+  that's already taken, and refuses anything with a `/` in it. (#30)
+- The tab bar's right-click menu also offers **Reveal in Finder** for file tabs
+  and closes the tab you clicked — previously right-clicking a tab produced the
+  editor's copy/paste menu. (#30)
+
 ## [0.22.0] — 2026-08-04
 - **Quick capture from the menu bar** — right-click the menu bar icon and
   **Add to** lists every tab you have open, plus **New Note…**. Pick one and a
