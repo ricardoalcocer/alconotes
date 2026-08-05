@@ -80,7 +80,19 @@ function migrateLegacyUserData() {
 migrateLegacyUserData();
 
 const NOTEBOOK_ID_RE = /^nb-[a-z0-9]+$/;
-const THEMES = ['system', 'light', 'dark'];
+// Appearance. The first three ride on nativeTheme.themeSource, which drives
+// prefers-color-scheme in the renderer and repaints the native chrome to match.
+//
+// A theme that is more than a light-or-dark palette can't be asked for that way
+// — there is no media query for "sheet of paper" — so it is pushed to the
+// renderer as an attribute instead, and has to declare which side of the light
+// line it sits on so the traffic lights and menus underneath still match.
+const THEMES = ['system', 'light', 'dark', 'paper'];
+const CSS_THEMES = new Set(['paper']);
+const NATIVE_SOURCE = { paper: 'light' };
+// What the window is painted before the first frame arrives, so a launch or a
+// theme switch doesn't flash the wrong colour.
+const THEME_BG = { light: '#ffffff', dark: '#1e1e1e', paper: '#faf6e9' };
 
 const MD_FILTERS = [
   { name: 'Markdown', extensions: ['md', 'markdown'] },
@@ -251,16 +263,33 @@ function writeSettings(patch) {
   }
 }
 
-// Appearance: 'system' | 'light' | 'dark'. Setting nativeTheme.themeSource
-// drives prefers-color-scheme in the renderer, which the CSS + editor theme
-// both react to.
 let themePref = THEMES.includes(readSettings().theme) ? readSettings().theme : 'system';
+
+// The part of the choice the renderer has to be told about by hand. 'system',
+// 'light' and 'dark' come through the media query on their own and leave this
+// empty, which is also how a window returns to plain light or dark.
+function cssTheme() {
+  return CSS_THEMES.has(themePref) ? themePref : '';
+}
+
+function themeBackground() {
+  if (THEME_BG[themePref]) return THEME_BG[themePref];
+  return nativeTheme.shouldUseDarkColors ? THEME_BG.dark : THEME_BG.light;
+}
 
 function setTheme(theme) {
   if (!THEMES.includes(theme)) return;
   themePref = theme;
-  nativeTheme.themeSource = theme;
+  nativeTheme.themeSource = NATIVE_SOURCE[theme] || theme;
   writeSettings({ theme });
+  // Every window, not just the notebook: the quick-capture panel borrows the
+  // app's palette, and a panel still on yesterday's theme would look like a
+  // window from another program.
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (win.isDestroyed()) continue;
+    win.setBackgroundColor(themeBackground());
+    win.webContents.send('theme:changed', cssTheme());
+  }
 }
 
 // Float the notebook over every other window — the sticky note that stays
@@ -307,7 +336,7 @@ function createWindow() {
     minHeight: 320,
     show: false,
     titleBarStyle: isMac ? 'hiddenInset' : 'default',
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#ffffff',
+    backgroundColor: themeBackground(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -522,6 +551,7 @@ function quickPayload() {
   return {
     key,
     name: t.name,
+    theme: cssTheme(),
     draft: quickDrafts.get(key) || '',
     sticky: !!process.env.ALCONOTES_TEST_HOOKS,
   };
@@ -666,6 +696,9 @@ function askRendererToAppend(target, text) {
 }
 
 ipcMain.handle('quick:init', () => quickPayload());
+
+// Asked for once, on boot, before the first paint the user sees.
+ipcMain.handle('theme:get', () => cssTheme());
 
 ipcMain.on('quick:ready', () => {
   if (!quickWin || quickWin.isDestroyed()) return;
@@ -1086,6 +1119,10 @@ function buildMenu() {
             { label: 'System', type: 'radio', checked: themePref === 'system', click: () => setTheme('system') },
             { label: 'Light', type: 'radio', checked: themePref === 'light', click: () => setTheme('light') },
             { label: 'Dark', type: 'radio', checked: themePref === 'dark', click: () => setTheme('dark') },
+            { type: 'separator' },
+            // Below the line because it isn't a third shade of the same thing —
+            // it repaints the app rather than picking a side of the light line.
+            { label: 'Paper', type: 'radio', checked: themePref === 'paper', click: () => setTheme('paper') },
           ],
         },
         { type: 'separator' },
@@ -1165,13 +1202,16 @@ app.whenReady().then(() => {
   backupNow();
   setInterval(backupNow, BACKUP_INTERVAL_MS);
 
-  nativeTheme.themeSource = themePref;
+  // Through the map, not straight across: nativeTheme only knows the three it
+  // owns, and hands it a theme of ours it would throw before a window exists.
+  nativeTheme.themeSource = NATIVE_SOURCE[themePref] || themePref;
   buildMenu();
   createTray();
   if (process.env.ALCONOTES_TEST_HOOKS) {
     app.__tray = tray;
     app.__showWindow = showWindow;
     app.__buildTrayMenu = buildTrayMenu;
+    app.__setTheme = setTheme;
     app.__openQuickPanel = openQuickPanel;
   }
   createWindow();
