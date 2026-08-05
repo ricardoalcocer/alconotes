@@ -881,6 +881,57 @@ ipcMain.handle('file:save', async (event, { path: target, content, defaultName }
   return writeUserFile(win, target, content);
 });
 
+// Renaming a file tab renames the file. The alternative — letting the tab carry
+// a nickname the filesystem knows nothing about — would forget it the moment the
+// file was reopened, so the tab would be lying about what you are editing.
+ipcMain.handle('file:rename', async (_event, { path: target, name } = {}) => {
+  const from = String(target || '');
+  let base = String(name || '').trim();
+  if (!from || !base) return { ok: false, error: 'That name is empty.' };
+  // A name is a name, not a path: a slash here would silently move the file
+  // somewhere else, and a leading dot would hide it.
+  if (/[/\\]/.test(base) || base.startsWith('.')) {
+    return { ok: false, error: 'A file name can’t contain “/” or start with a dot.' };
+  }
+  const ext = path.extname(from);
+  // Typing "Groceries" over "notes.md" means the name, not the extension —
+  // dropping .md would take the file out of Markdown's hands entirely.
+  if (ext && !path.extname(base)) base += ext;
+  const to = path.join(path.dirname(from), base);
+  if (to === from) return { ok: true, path: from, name: path.basename(from) };
+  try {
+    if (!fs.existsSync(from)) return { ok: false, error: 'That file is gone.' };
+    // fs.renameSync would overwrite it without a word.
+    if (fs.existsSync(to)) return { ok: false, error: `“${base}” already exists in that folder.` };
+    fs.renameSync(from, to);
+    return { ok: true, path: to, name: base };
+  } catch (err) {
+    console.error('rename failed:', err);
+    return { ok: false, error: String(err.message || err) };
+  }
+});
+
+// The tab bar's right-click menu. Built here rather than drawn in the page so
+// it is the same menu as every other menu in the app — the renderer suppresses
+// its own context menu and asks for this one instead.
+ipcMain.on('tab:menu', (event, { index, kind, name } = {}) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win || !Number.isInteger(index)) return;
+  const send = (action) => event.sender.send('tab:menuAction', { index, action });
+  Menu.buildFromTemplate([
+    { label: kind === 'file' ? 'Rename File…' : 'Rename…', click: () => send('rename') },
+    ...(kind === 'file'
+      ? [{ label: 'Reveal in Finder', click: () => send('reveal') }]
+      : []),
+    { type: 'separator' },
+    { label: `Close “${String(name || 'Tab').slice(0, 30)}”`, click: () => send('close') },
+  ]).popup({ window: win });
+});
+
+ipcMain.on('file:reveal', (_event, filePath) => {
+  if (filePath) shell.showItemInFolder(String(filePath));
+});
+
 ipcMain.handle('file:saveAs', async (event, { content, defaultName } = {}) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const target = dialog.showSaveDialogSync(win, {

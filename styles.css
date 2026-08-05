@@ -84,6 +84,23 @@ html, body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The name, mid-rename. Sized to the tab it sits in rather than to its
+   contents, so turning a tab editable doesn't shove its neighbours along. */
+/* A tab is only as wide as its name; the one being renamed gets room to type a
+   longer one into. */
+.tab:has(.tab-rename) { min-width: 170px; }
+.tab-rename {
+  min-width: 0;
+  flex: 1 1 auto;
+  padding: 1px 4px;
+  font-family: inherit;
+  font-size: inherit;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  outline: none;
+}
 .tab-dirty {
   flex: 0 0 auto;
   width: 7px;
